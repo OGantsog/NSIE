@@ -1,0 +1,26 @@
+# Analysis pipeline
+mne>=1.10
+numpy>=2.1
+scipy>=1.15
+pandas>=2.2
+
+# Predict Stages page: model from ../sleepstage-model
+xgboost>=3.0
+scikit-learn>=1.5
+
+# Backend API
+fastapi>=0.115
+uvicorn>=0.30
+pydantic>=2.10
+
+# Frontend
+streamlit>=1.45
+plotly>=5.24
+requests>=2.32
+
+# Tests
+pytest>=8.3
+httpx>=0.28
+
+# Notebooks only (not needed by the app)
+matplotlib
