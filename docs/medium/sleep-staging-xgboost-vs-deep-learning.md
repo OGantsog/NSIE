@@ -4,6 +4,18 @@
 
 ---
 
+## Abstract
+
+Automatic sleep staging assigns one of five stages (Wake, N1, N2, N3, REM) to every 30-second epoch of an overnight recording. Reported accuracies are often hard to compare because feature design and data splitting vary widely. Using the Sleep-EDF Expanded Sleep Cassette study (153 nights, 78 healthy adults aged 25–101), I compare a feature-based XGBoost classifier with a CNN + bidirectional GRU trained on raw signals. Both use the same channels (EEG Fpz-Cz, EEG Pz-Oz, horizontal EOG), preprocessing, labels and folds.
+
+The feature pipeline computes 24 physiologically motivated descriptors per channel: log absolute and relative power in six bands from slow waves to beta, including the sigma band for sleep spindles; band ratios; spectral entropy, edge and peak frequency; time-domain statistics; and Hjorth parameters. Two EOG–EEG coupling features bring the total to 74. Because human scorers read each epoch in context, every feature is also added at lags t±1 and t±2 and as 5- and 11-epoch rolling means, giving 518 features. Smoothed context features dominated importance, led by EOG slow-wave power, the delta/beta ratio and frontal sigma power. Log and relative powers also make the model largely insensitive to differences in signal amplitude between recordings.
+
+All models are evaluated with 5-fold cross-validation grouped by subject, so both nights of a person always fall in the same fold. Each night is cropped to the scored sleep period ± 30 minutes, so that easy daytime wake does not inflate accuracy. On 37 nights from 20 young subjects, XGBoost reached κ 0.795 and the deep model κ 0.770, a non-significant difference (p = 0.17). On a frozen external test of 116 nights from 60 unseen, mostly older subjects, XGBoost fell to κ 0.716 and the deep model to κ 0.594 (p = 2 × 10⁻¹¹), with several nights collapsing entirely to Wake. Retraining the same XGBoost on all 78 subjects improved κ for young and older subjects alike (pooled κ 0.766, accuracy 83%). N1 remains the hardest stage (F1 0.50).
+
+Subject-wise splits are necessary but not sufficient: a population-shifted test exposed a gap that cross-validation hid. With tens of subjects, engineered, amplitude-robust context features outperform end-to-end learning.
+
+---
+
 Every 30 seconds of a sleep study gets one label from a human expert: **Wake, N1, N2, N3 (deep sleep) or REM**. A single night is about a thousand of those labels, and scoring it by hand takes an hour or more. Automating it is a classic machine-learning problem. It also tests how well you evaluate a model.
 
 I built two sleep stagers on the same data with the same evaluation protocol:
