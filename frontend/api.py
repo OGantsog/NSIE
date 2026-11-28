@@ -70,3 +70,14 @@ def predict_dataset_recording(recording_id):
 @st.cache_data(show_spinner=False, max_entries=5)
 def predict_uploaded_edf(data: bytes, filename: str):
     return _post_bytes("/staging/predict", data, timeout=300, filename=filename)
+
+
+@st.cache_data(show_spinner=False, max_entries=20)
+def fetch_channels(recording_id):
+    return _get(f"/recordings/{recording_id}/channels", timeout=30)["channels"]
+
+
+@st.cache_data(show_spinner=False, max_entries=50)
+def fetch_signal(recording_id, start_sec, duration_sec, channels):
+    return _get(f"/recordings/{recording_id}/signal", timeout=60, start_sec=start_sec,
+                duration_sec=duration_sec, channels=list(channels))

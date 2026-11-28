@@ -33,6 +33,7 @@ def start_here():
         "2. Click **Load recording**.\n"
         "3. Open the pages in the sidebar navigation:\n"
         "   - **Overview**: the night at a glance\n"
+        "   - **Raw Signals**: unfiltered EEG, EOG and EMG traces colored by stage\n"
         "   - **Hypnogram**: stage timeline, smoothing and transitions\n"
         "   - **Sleep Cycles**: NREM-REM cycle structure and continuity\n"
         "   - **Nightly Report**: rule-based observations with evidence\n"
@@ -49,6 +50,7 @@ def start_here():
 pages = [
     st.Page(start_here, title="Start here", default=True),
     st.Page("pages/1_Overview.py", title="Overview"),
+    st.Page("pages/2_Raw_Signals.py", title="Raw Signals"),
     st.Page("pages/2_Hypnogram.py", title="Hypnogram"),
     st.Page("pages/3_Sleep_Cycles.py", title="Sleep Cycles"),
     st.Page("pages/4_Nightly_Report.py", title="Nightly Report"),

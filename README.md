@@ -3,7 +3,7 @@
 ## NeuroSleep Insight Engine app (demo)
 
 An interactive app on top of the notebook analysis. Pick a subject and night
-from the preloaded Sleep-EDF recordings and browse Overview, Hypnogram,
+from the preloaded Sleep-EDF recordings and browse Overview, Raw Signals, Hypnogram,
 Sleep Cycles, Nightly Report and About pages. It is an exploratory portfolio
 tool, not a diagnostic device.
 

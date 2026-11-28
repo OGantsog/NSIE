@@ -192,3 +192,75 @@ def confusion_figure(analysis, cm, height=360):
     fig.update_layout(height=height, margin=dict(l=10, r=10, t=10, b=10),
                       xaxis_title="Predicted stage", yaxis_title="Expert stage", yaxis_autorange="reversed")
     return fig
+
+
+def _stage_spans(stages):
+    """[(stage, first_epoch, last_epoch_exclusive), ...] for runs of equal stages."""
+    spans, start = [], 0
+    for i in range(1, len(stages) + 1):
+        if i == len(stages) or stages[i] != stages[start]:
+            spans.append((stages[start], start, i))
+            start = i
+    return spans
+
+
+def raw_signal_figure(analysis, signal, stages, first_epoch):
+    """
+    Stacked raw traces with the expert stage of each 30 s epoch as a
+    colored background (as in notebooks/01_raw_data_exploration.ipynb).
+    stages: expert labels of the epochs covered, starting at first_epoch
+    (recording epoch index).
+    """
+    from plotly.subplots import make_subplots
+
+    epoch_sec = analysis["hypnogram"]["epoch_sec"]
+    rec_start = analysis["recording"]["recording_start"]
+
+    def to_x(seconds):
+        if rec_start is None:
+            return seconds
+        return pd.to_datetime(rec_start) + pd.to_timedelta(seconds, unit="s")
+
+    chans = signal["channels"]
+    fig = make_subplots(rows=len(chans), cols=1, shared_xaxes=True, vertical_spacing=0.03)
+    for row, ch in enumerate(chans, start=1):
+        fig.add_trace(go.Scattergl(
+            x=to_x(pd.Series(ch["times"])), y=ch["values"], mode="lines",
+            line=dict(color="#424242", width=0.7), name=ch["name"], showlegend=False,
+            hovertemplate="%{x}<br>%{y:.1f} µV<extra>" + ch["name"] + "</extra>",
+        ), row=row, col=1)
+        fig.update_yaxes(title_text=f"{ch['name']}<br>(µV)", title_font_size=11, row=row, col=1)
+
+    for code, a, b in _stage_spans(stages):
+        fig.add_vrect(
+            x0=to_x((first_epoch + a) * epoch_sec), x1=to_x((first_epoch + b) * epoch_sec),
+            fillcolor=stage_color(analysis, code), opacity=0.25, line_width=0,
+            layer="below", row="all", col=1,
+        )
+    # Legend entries for the stage colors
+    for code in sorted(set(stages)):
+        fig.add_trace(go.Scatter(
+            x=[None], y=[None], mode="markers", name=stage_label(analysis, code),
+            marker=dict(symbol="square", size=12, color=stage_color(analysis, code), opacity=0.5),
+        ), row=1, col=1)
+
+    window_end = signal["start_sec"] + signal["duration_sec"]
+    fig.update_xaxes(range=[to_x(signal["start_sec"]), to_x(window_end)])
+    fig.update_xaxes(title_text="Clock time" if rec_start else "Seconds from recording start",
+                     row=len(chans), col=1)
+    fig.update_layout(
+        height=150 + 170 * len(chans), margin=dict(l=10, r=10, t=10, b=10),
+        legend=dict(orientation="h", y=1.02, yanchor="bottom", x=0, title_text="Expert stage"),
+    )
+    return fig
+
+
+def window_locator_figure(analysis, start_epoch, n_epochs):
+    """Compact hypnogram of the analysis window with the viewed window shaded."""
+    fig = hypnogram_figure(analysis, analysis["hypnogram"]["raw"], height=170, show_markers=False)
+    times = epoch_times(analysis, analysis["analysis_window"]["n_epochs"] + 1)
+    end = min(start_epoch + n_epochs, len(times) - 1)
+    fig.add_vrect(x0=times[start_epoch], x1=times[end], fillcolor="#d62728",
+                  opacity=0.35, line_width=1, line_color="#d62728")
+    fig.update_layout(showlegend=False, yaxis_title=None, xaxis_title=None)
+    return fig

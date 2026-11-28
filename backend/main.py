@@ -9,6 +9,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from typing import List, Optional
+
 from fastapi import Body, FastAPI, HTTPException, Query
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -18,6 +20,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from backend.schemas import Analysis, RecordingInfo, RecordingList  # noqa: E402
 from src.catalog import RecordingNotFoundError, list_recordings  # noqa: E402
 from src.pipeline import AnalysisError, run_analysis  # noqa: E402
+from src.signals import SignalWindowError, list_channels, read_signal_window  # noqa: E402
 from src.staging import (  # noqa: E402
     StagingInputError,
     StagingUnavailableError,
@@ -71,6 +74,33 @@ def analysis(recording_id: str, refresh: bool = False):
         )
 
 
+@app.get("/recordings/{recording_id}/channels")
+def channels(recording_id: str):
+    """Voltage channels of a recording's PSG and their native sampling rates."""
+    return {"channels": list_channels(_psg_path(recording_id))}
+
+
+@app.get("/recordings/{recording_id}/signal")
+def signal(
+    recording_id: str,
+    start_sec: float = Query(..., ge=0, description="Window start, seconds from recording start"),
+    duration_sec: float = Query(30, gt=0, description="Window length in seconds (max 30 min)"),
+    channels: Optional[List[str]] = Query(None, description="Channel names; default EEG, EOG, EMG"),
+):
+    """Unfiltered raw samples (µV) for a time window, min/max-decimated if long."""
+    try:
+        return read_signal_window(_psg_path(recording_id), start_sec, duration_sec, channels)
+    except SignalWindowError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+
+def _psg_path(recording_id):
+    rec = next((r for r in list_recordings() if r["recording_id"] == recording_id), None)
+    if rec is None or not rec["psg_path"]:
+        raise HTTPException(status_code=404, detail=f"No PSG file for {recording_id} in the dataset.")
+    return rec["psg_path"]
+
+
 # ---------------------------------------------------------------------------
 # Automatic sleep staging (recordings without an expert hypnogram)
 # ---------------------------------------------------------------------------
@@ -112,8 +142,7 @@ def staging_predict_dataset(recording_id: str):
     Predict sleep stages for a PSG in the data folder. If it has an expert
     hypnogram, the prediction is also scored against it.
     """
-    rec = next((r for r in list_recordings() if r["recording_id"] == recording_id), None)
-    if rec is None or not rec["psg_path"]:
-        raise HTTPException(status_code=404, detail=f"No PSG file for {recording_id} in the dataset.")
-    return _staging_call(predict_recording, rec["psg_path"], rec["hypnogram_path"],
-                         source_name=Path(rec["psg_path"]).name)
+    psg_path = _psg_path(recording_id)
+    rec = next(r for r in list_recordings() if r["recording_id"] == recording_id)
+    return _staging_call(predict_recording, psg_path, rec["hypnogram_path"],
+                         source_name=Path(psg_path).name)
